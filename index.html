@@ -122,6 +122,24 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid #E8DECE;font-size:1
       <tfoot id="monthlyFoot"></tfoot>
     </table>
   </div>
+  <div class="card" id="benchCard">
+    <div class="ct" id="benchTitle">Benchmark Indikator vs Industri</div>
+    <div class="cs">Pertumbuhan aktual &amp; target Onty dibandingkan proyeksi pertumbuhan pasar bakery Indonesia (CAGR 3,7–7,3%/thn)</div>
+    <div style="height:200px;margin-top:8px"><canvas id="benchChart"></canvas></div>
+    <div id="benchTbl" style="overflow-x:auto;margin-top:10px"></div>
+    <div id="benchInsight" style="margin-top:10px;padding:10px 12px;background:#FBF6EC;border-left:3px solid #D9A441;border-radius:6px;font-size:11.5px;line-height:1.55;color:#3A2A1D"></div>
+    <div id="benchOutlook"></div>
+    <div id="benchDecision"></div>
+    <div style="margin-top:8px;font-size:10px;color:#9A8A7A;line-height:1.5">Catatan: benchmark adalah proyeksi CAGR pasar (bukan data same-store sales), jadi gunakan sebagai pembanding arah, bukan angka pasti. Sumber:
+      <a href="https://www.precisionbusinessinsights.com/market-reports/indonesia-bakery-products-market" target="_blank" rel="noopener">Precision Business Insights (3,7%)</a> ·
+      <a href="https://statista.com/outlook/cmo/food/bread-cereal-products/indonesia" target="_blank" rel="noopener">Statista (4,84%)</a> ·
+      <a href="https://www.nexdigm.com/market-research/report-store/indonesia-bakery-product-market/" target="_blank" rel="noopener">Nexdigm (5,8%)</a> ·
+      <a href="https://mobilityforesights.com/product/indonesia-bakery-products-market" target="_blank" rel="noopener">Mobility Foresights (7,3%)</a> ·
+      <a href="https://infopublik.id/kategori/nasional-ekonomi-bisnis/996057/ekonomi-indonesia-triwulan-iii-2026-tumbuh-547-persen" target="_blank" rel="noopener">BPS via InfoPublik (PDB Q3 2026 5,47%)</a> ·
+      <a href="https://industri.kontan.co.id/news/lampaui-ekonomi-nasional-industri-pengolahan-tumbuh-587-di-kuartal-iii-2026" target="_blank" rel="noopener">Kontan (industri pengolahan 5,87%)</a> ·
+      <a href="https://industry.co.id/read/158650/industri-manufaktur-melesat-jadi-mesin-utama-ekonomi-ri-tumbuh-547-persen" target="_blank" rel="noopener">Industry.co.id (mamin 7,09%, perdagangan 7,14%)</a>
+    </div>
+  </div>
   <div id="targetPlanO1" style="display:block"></div>
   <div id="targetPlanO2" style="display:none"></div>
   <div id="targetPlanG" style="display:none"></div>
@@ -323,6 +341,144 @@ function renderTrend(o){
   var el=document.getElementById('extremeDiv');
   if(sorted.length>0)el.innerHTML='<div><b style="color:#3B6D11">Hari Terbaik:</b> '+sorted[0].date+'/2026 — '+rp(sorted[0].rev)+'</div><div><b style="color:#A32D2D">Hari Terlemah:</b> '+sorted[sorted.length-1].date+'/2026 — '+rp(sorted[sorted.length-1].rev)+'</div><div style="margin-top:8px;padding-top:8px;border-top:1px solid #E8DECE"><b style="color:#3B6D11">Rata-rata terbaik:</b> '+lbls[bI]+'</div><div><b style="color:#A32D2D">Rata-rata terlemah:</b> '+lbls[wI]+'</div><div style="margin-top:8px;font-size:10.5px;color:#7A6A5A">'+dd.length+' hari aktif ('+period+')</div>';
 }
+var IND={lo:3.7,mid:5.4,hi:7.3};
+function fpc(v,d){return v==null?'—':(v>=0?'+':'')+v.toFixed(d==null?1:d)+'%';}
+function indStats(k){
+  var mm=D[k].monthly;
+  var all=mm.filter(function(m){return m.a26>0;});
+  if(all.length<3)return null;
+  function sum(a,f){return a.reduce(function(x,m){return x+(m[f]||0);},0);}
+  var pairs=all.filter(function(m){return m.a25>0;});
+  function yoyOf(a){var s=sum(a,'a25');return s>0?(sum(a,'a26')/s-1)*100:null;}
+  var annual=ANNUAL_TGTS[k]||0,ytd=sum(all,'a26'),last3=all.slice(-3),avg3=sum(last3,'a26')/last3.length;
+  var lastMn=parseInt(all[all.length-1].ym.slice(5)),remM=12-lastMn;
+  var decTgt=Math.max(annual-sum(mm,'t26'),0),remTgt=annual-ytd;
+  var needPm=remM>0?remTgt/remM:0,needVs=avg3>0?(needPm/avg3-1)*100:0;
+  var projYear=ytd+avg3*remM,projAch=annual>0?projYear/annual*100:0;
+  var yoyAll=yoyOf(pairs),yoyEarly=yoyOf(pairs.slice(0,3)),yoyRecent=yoyOf(pairs.slice(-3));
+  var ref=yoyRecent!=null?yoyRecent:yoyAll,lo,hi,basis;
+  if(ref==null){lo=IND.lo;hi=IND.mid;basis='data pembanding belum cukup';}
+  else if(ref<IND.lo){lo=IND.lo;hi=IND.mid;basis='growth terkini di bawah pasar';}
+  else if(ref<=IND.hi){lo=Math.min(Math.max(ref,IND.lo),IND.hi);hi=IND.hi;basis='growth terkini sejajar pasar';}
+  else{lo=Math.max(IND.hi,ref*0.5);hi=ref*0.8;basis='growth terkini di atas pasar, diasumsikan melandai ke 50–80% dari level terkini';}
+  var declines=0;for(var i=all.length-1;i>0;i--){if(all[i].a26<all[i-1].a26)declines++;else break;}
+  var incr=0;pairs.forEach(function(m){incr+=m.a26-m.a25;});
+  return {all:all,pairs:pairs,annual:annual,ytd:ytd,avg3:avg3,lastMn:lastMn,remM:remM,decTgt:decTgt,remTgt:remTgt,needPm:needPm,needVs:needVs,projYear:projYear,projAch:projAch,yoyAll:yoyAll,yoyEarly:yoyEarly,yoyRecent:yoyRecent,lo:lo,hi:hi,basis:basis,lowAmt:projYear*(1+lo/100),highAmt:projYear*(1+hi/100),runRate:avg3*12,declines:declines,incr:incr};
+}
+function renderDecision(o){
+  var el=document.getElementById('benchDecision');if(!el)return;
+  var S=indStats(o);
+  if(!S){el.innerHTML='';return;}
+  var TH='text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px';
+  function clr(v,ref){return v==null?'#7A6A5A':v>=ref?'#3B6D11':'#A32D2D';}
+  function card(tag,color,title,body){
+    return '<div style="border:1px solid #E8DECE;border-left:4px solid '+color+';border-radius:8px;padding:9px 11px;background:#fff"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap"><span style="font-size:9.5px;font-weight:700;letter-spacing:.04em;color:#fff;background:'+color+';border-radius:4px;padding:2px 6px">'+tag+'</span><span style="font-size:12px;font-weight:700;color:#3A2A1D">'+title+'</span></div><div style="font-size:11.5px;line-height:1.55;color:#3A2A1D">'+body+'</div></div>';
+  }
+  var h='<div style="margin-top:16px;padding-top:14px;border-top:2px solid #3A2A1D">';
+  h+='<div style="font-size:13px;font-weight:700;color:#3A2A1D;margin-bottom:2px">Analisa Target vs Industri &amp; Keputusan Bisnis — '+outletLabel(o)+'</div>';
+  h+='<div style="font-size:10.5px;color:#7A6A5A;margin-bottom:10px">Pembanding: pertumbuhan pasar bakery Indonesia '+IND.lo+'–'+IND.hi+'%/thn (tengah '+IND.mid+'%) dan pertumbuhan industri makanan &amp; minuman BPS 2026.</div>';
+
+  // A. Tren industri 2026
+  h+='<div style="font-size:11px;font-weight:700;color:#5A4A3A;margin-bottom:4px">A. Pertumbuhan industri 2026 (yoy)</div>';
+  h+='<table style="width:100%;font-size:11px;border-collapse:collapse;margin-bottom:6px"><thead><tr style="border-bottom:2px solid #3A2A1D"><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Indikator</th><th style="'+TH+'">Q1</th><th style="'+TH+'">Q2</th><th style="'+TH+'">Q3</th></tr></thead><tbody>';
+  h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">Industri makanan &amp; minuman</td><td style="text-align:right;padding:5px 4px;font-weight:700">+7.04%</td><td style="text-align:right;padding:5px 4px;font-weight:700">+6.51%</td><td style="text-align:right;padding:5px 4px;font-weight:700">+7.09%</td></tr>';
+  h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">Ekonomi nasional (PDB)</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">+5.61%</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">+5.29%</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">+5.47%</td></tr>';
+  var ay=S.yoyAll;
+  h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">Onty '+outletLabel(o)+' (YoY, bln komparabel)</td><td colspan="3" style="text-align:right;padding:5px 4px;font-weight:700;color:'+clr(ay,IND.mid)+'">'+fpc(S.yoyEarly)+' awal tahun → '+fpc(S.yoyRecent)+' 3 bln terakhir (rata-rata '+fpc(ay)+')</td></tr>';
+  h+='</tbody></table>';
+  h+='<div style="font-size:10px;color:#9A8A7A;margin-bottom:12px">Sumber: <a href="https://www.idxchannel.com/economics/industri-makanan-dan-minuman-catat-pertumbuhan-7-persen-di-kuartal-i-2026" target="_blank" rel="noopener">IDX Channel (Q1)</a> · <a href="https://www.kabarbursa.com/makro/industri-mamin-tumbuh-651-persen-kemenperin-soroti-pasokan-gas-dan-bahan-baku" target="_blank" rel="noopener">Kabar Bursa (Q2)</a> · <a href="https://www.industry.co.id/read/158650/industri-manufaktur-melesat-jadi-mesin-utama-ekonomi-ri-tumbuh-547-persen" target="_blank" rel="noopener">Industry.co.id (Q3)</a>. Growth mamin mencakup seluruh industri pengolahan pangan (termasuk turunan CPO), jadi dipakai sebagai arah makro; pembanding utama roti &amp; kue tetap CAGR pasar bakery.</div>';
+
+  // B. Tabel target vs industri per bulan
+  var fdm=filtered(o).dm.filter(function(m){return m.a26>0&&m.a25>0;});
+  h+='<div style="font-size:11px;font-weight:700;color:#5A4A3A;margin-bottom:4px">B. Target vs aktual vs industri per bulan <span style="font-weight:400;color:#9A8A7A">(mengikuti filter periode)</span></div>';
+  if(fdm.length===0){
+    h+='<div style="font-size:11px;color:#9A8A7A;margin-bottom:12px">Belum ada bulan komparabel (aktual 2026 dan 2025) pada periode ini.</div>';
+  }else{
+    h+='<div style="overflow-x:auto;margin-bottom:12px"><table style="width:100%;font-size:11px;border-collapse:collapse;min-width:520px"><thead><tr style="border-bottom:2px solid #3A2A1D"><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Bulan</th><th style="'+TH+'">Target growth</th><th style="'+TH+'">Aktual growth</th><th style="'+TH+'">Gap target–industri</th><th style="'+TH+'">Gap aktual–industri</th><th style="'+TH+'">Capaian</th></tr></thead><tbody>';
+    var t25=0,t26=0,tTg=0;
+    fdm.forEach(function(m){
+      var tg=(m.t26/m.a25-1)*100,ac=(m.a26/m.a25-1)*100,gT=tg-IND.mid,gA=ac-IND.mid,ach=m.t26>0?m.a26/m.t26*100:0;
+      t25+=m.a25;t26+=m.a26;tTg+=m.t26;
+      h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">'+m.m+'</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">'+fpc(tg)+'</td><td style="text-align:right;padding:5px 4px;font-weight:700;color:'+(ac>IND.hi?'#3B6D11':ac>=IND.lo?'#BA7517':'#A32D2D')+'">'+fpc(ac)+'</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">'+(gT>=0?'+':'')+gT.toFixed(1)+' poin</td><td style="text-align:right;padding:5px 4px;color:'+(gA>=0?'#3B6D11':'#A32D2D')+'">'+(gA>=0?'+':'')+gA.toFixed(1)+' poin</td><td style="text-align:right;padding:5px 4px;font-weight:700;color:'+(ach>=100?'#3B6D11':ach>=90?'#BA7517':'#A32D2D')+'">'+ach.toFixed(1)+'%</td></tr>';
+    });
+    var ttg=(tTg/t25-1)*100,tac=(t26/t25-1)*100,tach=tTg>0?t26/tTg*100:0;
+    h+='<tr class="tfoot-row" style="border-top:2px solid #3A2A1D"><td style="padding:5px 4px;font-weight:700">Total</td><td style="text-align:right;padding:5px 4px">'+fpc(ttg)+'</td><td style="text-align:right;padding:5px 4px;font-weight:700">'+fpc(tac)+'</td><td style="text-align:right;padding:5px 4px">'+((ttg-IND.mid)>=0?'+':'')+(ttg-IND.mid).toFixed(1)+' poin</td><td style="text-align:right;padding:5px 4px">'+((tac-IND.mid)>=0?'+':'')+(tac-IND.mid).toFixed(1)+' poin</td><td style="text-align:right;padding:5px 4px;font-weight:700">'+tach.toFixed(1)+'%</td></tr>';
+    h+='</tbody></table></div>';
+    var mult=IND.mid>0?ttg/IND.mid:0;
+    h+='<div style="margin-bottom:12px;padding:9px 12px;background:#FBF6EC;border-left:3px solid #D9A441;border-radius:6px;font-size:11.5px;line-height:1.55;color:#3A2A1D">Target dipasang <b>'+fpc(ttg)+'</b> vs 2025, sekitar <b>'+mult.toFixed(1)+'×</b> pertumbuhan pasar ('+IND.mid+'%). Realisasi <b>'+fpc(tac)+'</b>: '+(tac>IND.hi?'jauh di atas pasar':tac>=IND.lo?'sejajar pasar':'di bawah pasar')+', namun '+(tach>=100?'target terlampaui.':'target belum tercapai ('+tach.toFixed(1)+'%) karena ambisi target lebih tinggi daripada kemampuan tumbuh yang terbukti.')+'</div>';
+  }
+
+  // C. Keputusan bisnis
+  h+='<div style="font-size:11px;font-weight:700;color:#5A4A3A;margin-bottom:6px">C. Keputusan bisnis ke depan</div>';
+  var cards=[];
+  // 1. Sisa target 2026
+  if(S.remM>0){
+    var c1=S.needVs>60?['REALISTISKAN TARGET','#A32D2D']:S.needVs>15?['PUSH TERARAH','#BA7517']:['ON TRACK','#3B6D11'];
+    var b1='Sisa target tahunan '+rp(S.remTgt)+' berarti ±'+rp(S.needPm)+'/bln, '+fpc(S.needVs,0)+' dari rata-rata 3 bulan terakhir ('+rp(S.avg3)+'). Proyeksi run-rate: '+rp(S.projYear)+' ('+S.projAch.toFixed(1)+'% dari target tahunan). ';
+    if(S.needVs>60)b1+='Gap tidak realistis ditutup dalam sisa bulan. <b>Keputusan:</b> fokus ke target Desember asli ('+rp(S.decTgt)+'), jangan menaikkan produksi/stok di atas kebutuhan hanya untuk mengejar angka tahunan, dan catat selisih ini sebagai pelajaran penetapan target 2027.';
+    else if(S.needVs>15)b1+='<b>Keputusan:</b> kejar hanya lewat program Desember yang terukur (paket Natal/Tahun Baru, hampers, pre-order snackbox) dengan batas anggaran promo agar margin terjaga.';
+    else b1+='<b>Keputusan:</b> jaga run-rate dan siapkan stok bahan serta tenaga untuk lonjakan Desember.';
+    cards.push(card(c1[0],c1[1],'Sisa target 2026',b1));
+  }
+  // 2. Target 2027
+  var P=o==='g'?[['Outlet 1',indStats('o1')],['Outlet 2',indStats('o2')]]:[[outletLabel(o),S]];
+  var lowT=0,highT=0,baseT=0,rrT=0,bodyP='';
+  P.forEach(function(p){if(p[1]){lowT+=p[1].lowAmt;highT+=p[1].highAmt;baseT+=p[1].projYear;rrT+=p[1].runRate;if(o==='g')bodyP+='<li>'+p[0]+': growth '+p[1].lo.toFixed(1)+'–'+p[1].hi.toFixed(1)+'% → '+rp(p[1].lowAmt)+'–'+rp(p[1].highAmt)+' ('+p[1].basis+')</li>';}});
+  var rrGap=baseT>0?(rrT/baseT-1)*100:0;
+  var b2='Basis proyeksi 2026 '+rp(baseT)+'. ';
+  if(o!=='g')b2+='Band growth <b>'+S.lo.toFixed(1)+'–'+S.hi.toFixed(1)+'%</b> ('+S.basis+') → target 2027 <b>'+rp(S.lowAmt)+'–'+rp(S.highAmt)+'</b>. ';
+  else b2+='Total band <b>'+rp(lowT)+'–'+rp(highT)+'</b>, dari: <ul style="margin:4px 0 4px 16px;padding:0">'+bodyP+'</ul>';
+  b2+='<b>Keputusan:</b> pakai batas bawah sebagai target dasar untuk anggaran biaya, tenaga, dan stok; batas atas sebagai target stretch untuk insentif. ';
+  var upLo=rrT>0?(lowT/rrT-1)*100:0,upHi=rrT>0?(highT/rrT-1)*100:0;
+  b2+='Run-rate 3 bulan terakhir × 12 = '+rp(rrT)+' ('+fpc(rrGap)+' vs proyeksi 2026); batas bawah band butuh '+fpc(upLo,0)+' dan batas atas '+fpc(upHi,0)+' di atas run-rate ini. ';
+  if(upLo>15)b2+='<b>Waspada:</b> selisih ini tidak akan tertutup oleh pertumbuhan pasar saja, jadi perlu penggerak yang jelas (kanal/produk baru, penyesuaian harga, atau outlet) atau target dasar diturunkan.';
+  else b2+='Masih terjangkau dari run-rate saat ini bila momentum terjaga.';
+  b2+=' Susun target per bulan dengan pola musiman (puncak Mar/Jun/Des), bukan rata.';
+  cards.push(card('TARGET 2027','#5A4A3A','Rekomendasi target tahun depan',b2));
+  // 3. Alokasi sumber daya
+  function alloc(st){
+    var r=st.yoyRecent!=null?st.yoyRecent:st.yoyAll;
+    if(r==null)return ['PANTAU','#7A6A5A','Data pembanding 2025 belum cukup untuk menilai arah alokasi.'];
+    if(r<IND.lo)return ['TAHAN EKSPANSI','#A32D2D','Growth 3 bulan terakhir '+fpc(r)+' di bawah pasar ('+IND.lo+'%). <b>Keputusan:</b> prioritaskan retensi dan frekuensi beli (stamp card, bundling teman Onty, paket langganan), benahi produk yang melemah, dan tunda tambahan kapasitas/outlet sampai growth kembali ≥ '+IND.lo+'% selama 2 bulan.'];
+    if(r<=IND.hi)return ['PERTAHANKAN','#BA7517','Growth '+fpc(r)+' sejajar pasar. <b>Keputusan:</b> jaga posisi, dorong produk signature (bolu gulung, tart mini) dan kanal baru (gifting korporat, marketplace) agar bisa melampaui '+IND.hi+'%.'];
+    return ['SIAPKAN KAPASITAS','#3B6D11','Growth '+fpc(r)+' jauh di atas pasar. <b>Keputusan:</b> pastikan kapasitas produksi, SDM, dan kualitas konsisten agar pertumbuhan tidak terhenti oleh kapasitas; uji kenaikan harga bertahap pada produk top revenue dan pantau dampaknya ke volume.'];
+  }
+  if(o==='g'){
+    var s1=indStats('o1'),s2=indStats('o2'),b3='<ul style="margin:0 0 4px 16px;padding:0">';
+    [['Outlet 1',s1],['Outlet 2',s2]].forEach(function(q){if(q[1]){var al=alloc(q[1]);b3+='<li style="margin-bottom:4px"><b style="color:'+al[1]+'">'+q[0]+' — '+al[0]+':</b> '+al[2]+'</li>';}});
+    b3+='</ul>';
+    if(s1&&s2&&(s1.incr+s2.incr)>0){var sh2=s2.incr/(s1.incr+s2.incr)*100;b3+='<b>Konsentrasi:</b> Outlet 2 menyumbang '+sh2.toFixed(0)+'% dan Outlet 1 '+(100-sh2).toFixed(0)+'% dari kenaikan omzet vs 2025 (bln komparabel), jadi alokasikan sumber daya sesuai momentum tiap outlet, bukan rata.';}
+    cards.push(card('ALOKASI PER OUTLET','#5A4A3A','Alokasi sumber daya',b3));
+  }else{
+    var al1=alloc(S);cards.push(card(al1[0],al1[1],'Alokasi sumber daya',al1[2]));
+  }
+  // 4. Risiko biaya
+  cards.push(card('JAGA MARGIN','#BA7517','Tekanan biaya produksi','Kemenperin menyoroti pasokan gas industri dan bahan baku (harga &amp; kontinuitas) sebagai tantangan industri mamin 2026. <b>Keputusan:</b> amankan pemasok utama (tepung, mentega, telur) dengan kontrak/stok penyangga, tinjau HPP dan harga jual produk top revenue tiap kuartal, dan batasi diskon 50% agar kenaikan omzet tidak menggerus margin.'));
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin-bottom:12px">'+cards.join('')+'</div>';
+
+  // D. Sinyal peringatan
+  var last2=S.pairs.slice(-2),last3p=S.pairs.slice(-3),l2=S.all.slice(-2),l3=S.all.slice(-3);
+  function yo(m){return (m.a26/m.a25-1)*100;}
+  var ruleA=last2.length===2&&last2.every(function(m){return yo(m)<IND.lo;});
+  var ruleB=l2.length===2&&l2.every(function(m){return m.t26>0&&m.a26/m.t26<0.85;});
+  var ruleC=S.declines>=3;
+  var ruleD=last3p.length===3&&last3p.every(function(m){return yo(m)>IND.hi&&m.t26>0&&m.a26/m.t26>=1;});
+  var rules=[
+    ['Growth YoY di bawah batas bawah industri ('+IND.lo+'%) 2 bulan komparabel terakhir',ruleA,false,'Review promo &amp; ketersediaan produk; tahan kenaikan target'],
+    ['Capaian target &lt; 85% dua bulan berturut',ruleB,false,'Revisi target bulan berikut dan arahkan produksi ke produk cepat laku'],
+    ['Omzet turun MoM ≥ 3 bulan berturut (saat ini: '+S.declines+' bln)',ruleC,false,'Audit traffic, jam ramai, stok best-seller, dan aktivitas kompetitor sekitar'],
+    ['Growth &gt; '+IND.hi+'% dan capaian ≥ 100% selama 3 bulan',ruleD,true,'Naikkan target dan tambah kapasitas produksi']
+  ];
+  h+='<div style="font-size:11px;font-weight:700;color:#5A4A3A;margin-bottom:4px">D. Sinyal peringatan &amp; pemicu keputusan</div>';
+  h+='<div style="overflow-x:auto"><table style="width:100%;font-size:11px;border-collapse:collapse;min-width:480px"><thead><tr style="border-bottom:2px solid #3A2A1D"><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Indikator</th><th style="'+TH+'">Status</th><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px 5px 10px">Jika aktif → keputusan</th></tr></thead><tbody>';
+  rules.forEach(function(r){
+    var on=r[1],good=r[2],c=on?(good?'#3B6D11':'#A32D2D'):'#7A6A5A',lbl=on?'AKTIF':'Tidak aktif';
+    h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">'+r[0]+'</td><td style="text-align:right;padding:5px 4px;font-weight:700;color:'+c+';white-space:nowrap">'+lbl+'</td><td style="padding:5px 4px 5px 10px;color:#5A4A3A">'+r[3]+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div style="margin-top:8px;font-size:10px;color:#9A8A7A;line-height:1.5">Catatan: omzet Onty bersifat nominal (belum dikoreksi inflasi/kenaikan harga), sedangkan pertumbuhan industri BPS bersifat riil dan CAGR pasar adalah proyeksi. Band target 2027 adalah asumsi analitis (bukan jaminan) dan perlu dikoreksi dengan data Desember serta rencana harga, produk, dan kanal baru.</div>';
+  el.innerHTML=h+'</div>';
+}
 function renderMonthly(o){
   dc('monthly');
   var d=D[o],f=filtered(o),dm=f.dm,period=getPeriod();
@@ -344,7 +500,90 @@ function renderMonthly(o){
     document.getElementById('monthlyFoot').innerHTML='<tr class="tfoot-row"><td>TOTAL/AVG'+noteStr+'</td><td>'+rp(ta25)+'</td><td>'+rp(tt26)+'</td><td>'+rp(ta26)+'</td><td style="color:'+(tach>=100?'#3B6D11':'#A32D2D')+'">'+tach.toFixed(1)+'%</td><td style="color:'+(avgGr>=0?'#3B6D11':'#A32D2D')+'">'+(avgGr>=0?'+':'')+avgGr.toFixed(1)+'%</td><td style="color:'+(avgMom!=null?(avgMom>=0?'#3B6D11':'#A32D2D'):'inherit')+'">'+momFoot+'</td></tr>';
   }
   ['O1','O2','G'].forEach(function(k){var el=document.getElementById('targetPlan'+k);if(el)el.style.display=(o.toUpperCase()===k)?'':'none';});
+  renderBenchmark(o);
+  renderOutlook(o);
+  renderDecision(o);
   renderTargetPlan(o);
+}
+function renderOutlook(o){
+  var el=document.getElementById('benchOutlook');if(!el)return;
+  var all=D[o].monthly.filter(function(m){return m.a26>0;});
+  if(all.length<3){el.innerHTML='';return;}
+  var annual=ANNUAL_TGTS[o]||0;
+  function sum(a,k){return a.reduce(function(x,m){return x+(m[k]||0);},0);}
+  var ytd=sum(all,'a26'),last3=all.slice(-3),avg3=sum(last3,'a26')/last3.length;
+  var lastMn=parseInt(all[all.length-1].ym.slice(5)),remM=12-lastMn;
+  var remTgt=annual-ytd,needPm=remM>0?remTgt/remM:0,needVs=avg3>0?(needPm/avg3-1)*100:0;
+  var projYear=ytd+avg3*remM,projAch=annual>0?projYear/annual*100:0;
+  var pairs=all.filter(function(m){return m.a25>0;});
+  function yoyOf(a){var s25=sum(a,'a25');return s25>0?(sum(a,'a26')/s25-1)*100:null;}
+  var yoyAll=yoyOf(pairs),yoyEarly=yoyOf(pairs.slice(0,3)),yoyRecent=yoyOf(pairs.slice(-3));
+  function fp(v){return v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%';}
+  function col(v,ref){return v==null?'#7A6A5A':v>=ref?'#3B6D11':'#A32D2D';}
+  var h='<div style="margin-top:14px;padding-top:12px;border-top:1px solid #E8DECE">';
+  h+='<div style="font-size:12px;font-weight:700;color:#3A2A1D;margin-bottom:8px">Konteks Industri &amp; Proyeksi ke Depan — '+outletLabel(o)+'</div>';
+  // 1. Konteks makro
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px">';
+  [['PDB Nasional Q3 2026','+5,47%','BPS, yoy','#7A6A5A'],['Industri Mamin Q3 2026','+7,09%','BPS, yoy*','#7A6A5A'],['Perdagangan Besar &amp; Eceran Q3 2026','+7,14%','BPS, yoy','#7A6A5A'],['Growth Onty YTD',fp(yoyAll),'vs 2025 (bln komparabel)',col(yoyAll,IND.mid)]].forEach(function(k){
+    h+='<div style="background:#FBF6EC;border-radius:8px;padding:8px 10px"><div class="kpi-l">'+k[0]+'</div><div class="kpi-v" style="font-size:15px;color:'+k[3]+'">'+k[1]+'</div><div style="font-size:9.5px;color:#9A8A7A">'+k[2]+'</div></div>';
+  });
+  h+='</div>';
+  h+='<div style="font-size:10px;color:#9A8A7A;margin-bottom:10px">*Pertumbuhan mamin Q3 2026 banyak ditopang turunan CPO/CPKO dan biodiesel, jadi bukan cerminan langsung ritel roti. Pembanding yang lebih relevan untuk roti &amp; kue adalah CAGR pasar bakery ('+IND.lo+'–'+IND.hi+'%) dan pertumbuhan perdagangan eceran.</div>';
+  // 2. Momentum
+  var mom=(yoyRecent!=null&&yoyEarly!=null)?(yoyRecent>yoyEarly?'menguat':'melambat'):'belum bisa dinilai';
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px">';
+  [['Growth awal tahun (3 bln pertama)',fp(yoyEarly),col(yoyEarly,IND.mid)],['Growth terkini (3 bln terakhir)',fp(yoyRecent),col(yoyRecent,IND.mid)],['Proyeksi akhir tahun',projAch.toFixed(1)+'% dari target',projAch>=100?'#3B6D11':projAch>=95?'#BA7517':'#A32D2D']].forEach(function(k){
+    h+='<div style="border:1px solid #E8DECE;border-radius:8px;padding:8px 10px"><div class="kpi-l">'+k[0]+'</div><div class="kpi-v" style="font-size:15px;color:'+k[2]+'">'+k[1]+'</div></div>';
+  });
+  h+='</div>';
+  // 3. Skenario 2027
+  var base=projYear;
+  h+='<div style="font-size:11px;font-weight:700;color:#5A4A3A;margin-bottom:4px">Skenario 2027 (basis proyeksi 2026: '+rp(base)+')</div>';
+  h+='<table style="width:100%;font-size:11px;border-collapse:collapse;margin-bottom:10px"><thead><tr style="border-bottom:2px solid #3A2A1D"><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:4px">Skenario</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:4px">Growth</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:4px">Omzet 2027</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:4px">Rata-rata/bln</th></tr></thead><tbody>';
+  [['Konservatif (batas bawah pasar)',IND.lo],['Base (rata-rata pasar)',IND.mid],['Optimis (batas atas pasar)',IND.hi],['Stretch (butuh kanal/produk baru)',10]].forEach(function(s){
+    var v=base*(1+s[1]/100);
+    h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:4px;font-weight:600">'+s[0]+'</td><td style="text-align:right;padding:4px">+'+s[1]+'%</td><td style="text-align:right;padding:4px;font-weight:700">'+rp(v)+'</td><td style="text-align:right;padding:4px;color:#7A6A5A">'+rp(v/12)+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  h+='<div style="margin-top:6px;font-size:10px;color:#9A8A7A">Proyeksi = rata-rata 3 bulan aktual terakhir × sisa bulan (belum memasukkan lonjakan musiman Desember), sehingga bersifat konservatif. Skenario 2027 memakai kisaran CAGR pasar sebagai pembanding, bukan jaminan.</div>';
+  el.innerHTML=h+'</div>';
+}
+function renderBenchmark(o){
+  dc('bench');
+  var d=D[o],dm=filtered(o).dm.filter(function(m){return m.a26>0&&m.a25>0;});
+  var tb=document.getElementById('benchTbl'),ins=document.getElementById('benchInsight');
+  document.getElementById('benchTitle').textContent='Benchmark Indikator vs Industri — '+outletLabel(o);
+  if(dm.length===0){tb.innerHTML='';ins.textContent='Belum ada bulan dengan data aktual 2026 dan 2025 pada periode ini.';return;}
+  var s25=dm.reduce(function(a,m){return a+m.a25;},0),s26=dm.reduce(function(a,m){return a+m.a26;},0),st=dm.reduce(function(a,m){return a+m.t26;},0);
+  var yoy=(s26/s25-1)*100,tg=(st/s25-1)*100,ach=st>0?s26/st*100:0;
+  var yoyM=dm.map(function(m){return (m.a26/m.a25-1)*100;}),tgM=dm.map(function(m){return (m.t26/m.a25-1)*100;});
+  var pos=yoyM.filter(function(v){return v>=IND.lo;}).length;
+  charts.bench=new Chart(document.getElementById('benchChart'),{type:'bar',data:{labels:dm.map(function(m){return m.m;}),datasets:[
+    {label:'Growth aktual YoY',data:yoyM,backgroundColor:d.color,borderRadius:3,order:2},
+    {label:'Growth yang ditargetkan',data:tgM,backgroundColor:'rgba(58,42,29,0.18)',borderRadius:3,order:2},
+    {type:'line',label:'Industri batas bawah ('+IND.lo+'%)',data:dm.map(function(){return IND.lo;}),borderColor:'#D9A441',borderDash:[5,4],pointRadius:0,borderWidth:1.5,order:1},
+    {type:'line',label:'Industri batas atas ('+IND.hi+'%)',data:dm.map(function(){return IND.hi;}),borderColor:'#3B6D11',borderDash:[5,4],pointRadius:0,borderWidth:1.5,order:1}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10,color:TC}},tooltip:{callbacks:{label:function(c){return' '+c.dataset.label+': '+c.raw.toFixed(1)+'%';}}}},scales:{x:{grid:{display:false},ticks:{font:{size:9},color:TC}},y:{grid:{color:GC},ticks:{font:{size:9},color:TC,callback:function(v){return v+'%';}}}}}});
+  function st_(v,kind){
+    if(kind==='act')return v>IND.hi?['Di atas industri','#3B6D11']:v>=IND.lo?['Sejajar industri','#BA7517']:['Di bawah industri','#A32D2D'];
+    return v>IND.hi?['Ambisius','#BA7517']:v>=IND.lo?['Realistis','#3B6D11']:['Konservatif','#7A6A5A'];
+  }
+  var a=st_(yoy,'act'),t=st_(tg,'tgt');
+  var rows=[
+    ['Growth aktual YoY ('+dm.length+' bln)',(yoy>=0?'+':'')+yoy.toFixed(1)+'%',IND.lo+'–'+IND.hi+'% (rata-rata '+IND.mid+'%)',a],
+    ['Growth yang ditargetkan vs 2025',(tg>=0?'+':'')+tg.toFixed(1)+'%',IND.lo+'–'+IND.hi+'%',t],
+    ['Selisih growth aktual vs industri',(yoy-IND.mid>=0?'+':'')+(yoy-IND.mid).toFixed(1)+' poin','0 poin = setara pasar',yoy>=IND.mid?['Lebih cepat dari pasar','#3B6D11']:['Lebih lambat dari pasar','#A32D2D']],
+    ['Pencapaian target',ach.toFixed(1)+'%','100%',ach>=100?['Tercapai','#3B6D11']:ach>=95?['Hampir','#BA7517']:['Belum tercapai','#A32D2D']],
+    ['Bulan di atas batas bawah industri',pos+'/'+dm.length+' bln','semua bulan',pos===dm.length?['Konsisten','#3B6D11']:pos>=dm.length/2?['Sebagian','#BA7517']:['Lemah','#A32D2D']]
+  ];
+  var h='<table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr style="border-bottom:2px solid #3A2A1D"><th style="text-align:left;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Indikator</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Onty</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Industri</th><th style="text-align:right;color:#7A6A5A;font-size:10px;text-transform:uppercase;padding:5px 4px">Status</th></tr></thead><tbody>';
+  rows.forEach(function(r){h+='<tr style="border-bottom:1px solid #E8DECE"><td style="padding:5px 4px;font-weight:600">'+r[0]+'</td><td style="text-align:right;padding:5px 4px;font-weight:700">'+r[1]+'</td><td style="text-align:right;padding:5px 4px;color:#7A6A5A">'+r[2]+'</td><td style="text-align:right;padding:5px 4px;font-weight:700;color:'+r[3][1]+'">'+r[3][0]+'</td></tr>';});
+  tb.innerHTML=h+'</tbody></table>';
+  var msg='Growth aktual '+(yoy>=0?'+':'')+yoy.toFixed(1)+'% '+(yoy>IND.hi?'berada di atas':yoy>=IND.lo?'berada di dalam':'berada di bawah')+' kisaran pertumbuhan pasar ('+IND.lo+'–'+IND.hi+'%). ';
+  msg+='Target dipasang '+(tg>=0?'+':'')+tg.toFixed(1)+'% vs 2025, '+(tg>IND.hi?'lebih tinggi dari pasar sehingga butuh dorongan di luar pertumbuhan alami (promo, produk baru, kanal baru).':tg>=IND.lo?'sejalan dengan pasar sehingga realistis.':'di bawah pasar sehingga bisa dinaikkan.')+' ';
+  if(ach<100)msg+='Pencapaian '+ach.toFixed(1)+'% menunjukkan gap '+rp(st-s26)+' terhadap target periode ini.';
+  else msg+='Target periode ini terlampaui sebesar '+rp(s26-st)+'.';
+  ins.textContent=msg;
 }
 function mkYoyTbl(labels,v26,v25,color){
   var tot26=v26.reduce(function(a,b){return a+b;},0);
